@@ -190,7 +190,7 @@ async function seedDemo() {
       efficiency: p.efficiency ?? p.seer,
       warranty: p.brand === 'Amana' ? 'Lifetime unit replacement' : '10-year parts',
       price: p.price,
-      availability: p.stock > 10 ? 'In Stock' : p.stock > 0 ? 'Low Stock' : 'Out of Stock',
+      availability: p.stock > 10 ? 'In Stock' : p.stock > 0 ? 'Limited Stock' : 'Out of Stock',
       image: p.image,
       exclusive: Boolean(p.exclusive),
       rating: Number((4.3 + rand() * 0.6).toFixed(1)),
@@ -279,11 +279,21 @@ async function seedDemo() {
   const driverPool = [...drivers, ...(testDriver ? [testDriver] : [])];
 
   // Orders + deliveries over the last 12 weeks (busier recently), so every dashboard chart has data.
+  // Same proof-of-delivery shape the driver app submits.
+  const POD_NOTES = ['', '', '', 'Left at the rear loading dock.', 'Signed by site foreman.', 'Unit placed on the condenser pad.'];
+  const proofFor = (name: string | null | undefined, at: Date) => ({
+    photos: [pick([IMG.ac, IMG.furnace, IMG.heatPump, IMG.airHandler, IMG.accessory])],
+    recipientName: name ?? 'Site contact',
+    notes: pick(POD_NOTES),
+    signedAt: at.toLocaleString(),
+    signature: null,
+  });
   const orderIds: string[] = [];
   const completedByDriver = new Map<string, number>();
   const ORDER_COUNT = 56;
   for (let n = 0; n < ORDER_COUNT; n++) {
-    const age = Math.floor(Math.pow(rand(), 1.4) * 84); // 0..83 days, skewed to recent
+    // ~1 in 4 orders are this week's live work; the rest spread over 12 weeks of history.
+    const age = n % 4 === 0 ? int(0, 6) : Math.floor(Math.pow(rand(), 1.4) * 84);
     const created = daysAgo(age);
     const owner = n % 9 === 0 && testContractor ? owners[owners.length - 1] : pick(owners.slice(0, contractors.length));
     const lineCount = int(1, 3);
@@ -301,7 +311,7 @@ async function seedDemo() {
     if (age > 10) status = rand() < 0.08 ? 'Cancelled' : 'Delivered';
     else if (age > 5) status = pick(['Delivered', 'Delivered', 'Out for Delivery', 'Preparing'] as const);
     else if (age > 1) status = pick(['Confirmed', 'Preparing', 'Out for Delivery', 'Delivered'] as const);
-    else status = pick(['Pending', 'Pending', 'Confirmed'] as const);
+    else status = pick(['Pending', 'Pending', 'Confirmed', 'Preparing'] as const);
 
     const flowIdx = ORDER_STATUS_FLOW.indexOf(status);
     const stamps: Partial<Record<OrderStatus, string>> = { Pending: formatDate(created) };
@@ -333,7 +343,7 @@ async function seedDemo() {
       driver: driver ? { id: driver.id, name: driver.name } : null,
       eta: status === 'Out for Delivery' ? `${int(20, 90)} min` : status === 'Delivered' ? `Delivered · ${formatDate(deliveredAt)}` : null,
       timeline: makeOrderTimeline(status, stamps),
-      proofOfDelivery: status === 'Delivered' ? { photos: [IMG.accessory], signedBy: owner.user.name, at: deliveredAt.toISOString() } : null,
+      proofOfDelivery: status === 'Delivered' ? proofFor(owner.user.name, deliveredAt) : null,
       payment: {
         status: paidByCard || status === 'Delivered' ? 'Paid' : 'Pending',
         brand: paidByCard ? pick(['Visa', 'Mastercard', 'Amex']) : undefined,
@@ -361,7 +371,7 @@ async function seedDemo() {
       distanceMi: Number((3 + rand() * 30).toFixed(1)),
       instructions: '', items, notes: '',
       timeline: makeDeliveryTimeline(dStatus, dStatus === 'Delivered' ? { Delivered: formatDate(deliveredAt) } : undefined),
-      proofOfDelivery: dStatus === 'Delivered' ? { photos: [IMG.accessory], at: deliveredAt.toISOString() } : null,
+      proofOfDelivery: dStatus === 'Delivered' ? proofFor(owner.user.name, deliveredAt) : null,
       completedAt: dStatus === 'Delivered' ? formatDate(deliveredAt) : null,
       issue: null,
     });
@@ -421,39 +431,27 @@ async function seedDemo() {
   }
 
   // Admin-side records: quote builder, driver notes, proof-of-delivery gallery, broadcasts, audit trail
-  const delivered = await Order.find({ id: { $in: orderIds }, status: 'Delivered' }).sort({ createdAt: -1 }).limit(10).lean();
-  const PHOTO_COLORS = ['#2e90fa', '#22d3ee', '#22c55e', '#f5a524', '#a78bfa'];
-  await ProofPhoto.insertMany(
-    delivered.map((o, i) => ({
-      id: `demo-pp-${o.id}`,
-      orderId: o.id,
-      driverId: (o.driver as { id?: string } | null)?.id,
-      driver: (o.driver as { name?: string } | null)?.name ?? 'Driver',
-      contractor: o.company,
-      address: `${(o.address as { line1?: string })?.line1 ?? ''}, ${(o.address as { city?: string })?.city ?? ''}`,
-      deliveredAt: (o.proofOfDelivery as { at?: string } | null)?.at ?? o.createdAt,
-      signedBy: o.contactName,
-      color: PHOTO_COLORS[i % PHOTO_COLORS.length],
-    })),
-  );
-  const NOTE_TEXT: [string, string][] = [
-    ['issue', 'Gate locked on arrival — waited 15 minutes for site contact.'],
-    ['damage', 'Outer carton dented in transit; unit inspected, no visible damage.'],
-    ['unavailable', 'Site contact unreachable. Left unit with the general contractor.'],
-    ['general', 'Delivered to the rear loading dock as requested.'],
-    ['general', 'Customer asked to schedule the next delivery for mornings.'],
+  // Two drivers report issues on in-progress jobs (what the driver app's "Report issue" writes).
+  const ISSUES: [string, string][] = [
+    ['Access blocked', 'Gate locked on arrival, waiting on site contact.'],
+    ['Customer unavailable', 'Nobody on site to receive; will retry this afternoon.'],
   ];
-  await DriverNote.insertMany(
-    delivered.slice(0, NOTE_TEXT.length).map((o, i) => ({
-      id: `demo-dn-${o.id}`,
-      orderId: o.id,
-      driverId: (o.driver as { id?: string } | null)?.id,
-      driver: (o.driver as { name?: string } | null)?.name ?? 'Driver',
-      type: NOTE_TEXT[i][0],
-      text: NOTE_TEXT[i][1],
-      at: o.createdAt,
-    })),
-  );
+  const active = await Delivery.find({ orderId: { $in: orderIds }, status: { $in: ['En Route', 'Arrived', 'Accepted'] } })
+    .limit(ISSUES.length)
+    .lean();
+  for (const [i, d] of active.entries()) {
+    await Delivery.updateOne(
+      { id: d.id },
+      {
+        $set: {
+          status: 'Issue Reported',
+          timeline: makeDeliveryTimeline('Issue Reported'),
+          issue: { type: ISSUES[i][0], notes: ISSUES[i][1], photos: [], reportedAt: daysAgo(0, 9 + i).toLocaleString() },
+        },
+      },
+    );
+  }
+
   const ADMIN_QUOTE_STATUSES = ['draft', 'sent', 'sent', 'accepted', 'rejected'] as const;
   await AdminQuote.insertMany(
     ADMIN_QUOTE_STATUSES.map((status, i) => {
@@ -517,7 +515,7 @@ async function seedDemo() {
   console.log(
     `[demo] seeded: ${CATEGORIES.length} categories, ${products.length} products, ${contractors.length} contractors, ` +
       `${drivers.length} drivers, ${orderIds.length} orders + deliveries, ${quoteIds.length} quotes, ` +
-      `${supportTopics.length} support threads, ${activity.length} activity entries, ${delivered.length} proof photos, ` +
+      `${supportTopics.length} support threads, ${activity.length} activity entries, ${active.length} issue reports, ` +
       `${ADMIN_QUOTE_STATUSES.length} admin quotes, 4 broadcasts, ${AUDIT.length} audit entries`,
   );
   console.log(`[demo] demo logins use password ${PASSWORD}, e.g. ${contractorDocs[0].email} / ${drivers[0].email}`);

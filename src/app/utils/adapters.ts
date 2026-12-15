@@ -153,6 +153,17 @@ export const ADMIN_STATUS_TO_CANONICAL: Record<string, { order?: string; deliver
   cancelled: { order: 'Cancelled' },
 };
 
+/** Delivery priority (app writes Normal/High) → admin Priority. */
+const PRIORITY_B2A: Record<string, string> = {
+  normal: 'standard',
+  standard: 'standard',
+  high: 'priority',
+  priority: 'priority',
+  urgent: 'urgent',
+};
+/** Admin Priority → stored delivery priority. */
+export const PRIORITY_A2B: Record<string, string> = { standard: 'Normal', priority: 'High', urgent: 'Urgent' };
+
 /** Canonical Order (+ optional linked Delivery) → admin DeliveryOrder. */
 export function orderToAdmin(order: Any, delivery?: Any | null): Any {
   const status = delivery
@@ -176,7 +187,7 @@ export function orderToAdmin(order: Any, delivery?: Any | null): Any {
     total: order.total ?? 0,
     requestedDate: order.preferredDate ?? '',
     window: order.timeWindow ?? '',
-    priority: (delivery?.priority ?? 'Standard').toLowerCase(),
+    priority: PRIORITY_B2A[String(delivery?.priority ?? '').toLowerCase()] ?? 'standard',
     status,
     driverId: order.driver?.id ?? null,
     driver: order.driver?.name ?? null,
@@ -226,6 +237,37 @@ export function quoteToPricingRequest(q: Any): Any {
 }
 
 /* ------------------------- App Users → Admin Models ----------------------- */
+/** Contractor account approval ↔ admin contractor status. */
+const CONTRACTOR_STATUS_B2A: Record<string, string> = {
+  approved: 'active',
+  pending: 'pending',
+  rejected: 'suspended',
+};
+export const CONTRACTOR_STATUS_A2B: Record<string, 'Approved' | 'Pending' | 'Rejected'> = {
+  active: 'Approved',
+  pending: 'Pending',
+  suspended: 'Rejected',
+};
+/** Driver app status ↔ admin driver status. */
+const DRIVER_STATUS_B2A: Record<string, string> = {
+  online: 'available',
+  available: 'available',
+  'on delivery': 'on_delivery',
+  on_delivery: 'on_delivery',
+  offline: 'offline',
+  suspended: 'suspended',
+};
+export const DRIVER_STATUS_A2B: Record<string, string> = {
+  available: 'Online',
+  on_delivery: 'On Delivery',
+  offline: 'Offline',
+  suspended: 'Suspended',
+};
+/** True when an admin has suspended this app account (login is refused). */
+export const isSuspended = (user: Any): boolean =>
+  String(user.approval ?? '').toLowerCase() === 'rejected' ||
+  String(user.driverStatus ?? '').toLowerCase() === 'suspended';
+
 
 /** App User (role: contractor) + Orders & Quotes → admin Contractor shape. */
 export function userToContractor(user: Any, orders: Any[] = [], quotes: Any[] = []): Any {
@@ -244,7 +286,7 @@ export function userToContractor(user: Any, orders: Any[] = [], quotes: Any[] = 
     address: user.address ?? '',
     city: user.city ?? '',
     state: user.state ?? '',
-    status: (user.approval ?? 'Approved').toLowerCase() === 'approved' ? 'active' : 'pending',
+    status: CONTRACTOR_STATUS_B2A[String(user.approval ?? 'Approved').toLowerCase()] ?? 'active',
     joinedAt: joinedDate(user),
     orderCount: userOrders.length,
     quoteCount: userQuotes.length,
@@ -270,8 +312,8 @@ export function userToDriver(user: Any, deliveries: Any[] = []): Any {
     email: user.email ?? '',
     phone: user.phone ?? '',
     vehicle: user.vehicle ?? 'Delivery Van',
-    plate: user.plate ?? 'GOODR-1',
-    status: (user.driverStatus ?? 'available').toLowerCase().replace(' ', '_'),
+    plate: user.plate ?? '',
+    status: DRIVER_STATUS_B2A[String(user.driverStatus ?? 'offline').toLowerCase()] ?? 'offline',
     activeDeliveries,
     completedDeliveries,
     onTimeRate: Math.round((user.rating ?? 5) * 20),
@@ -280,6 +322,6 @@ export function userToDriver(user: Any, deliveries: Any[] = []): Any {
     lat: user.lat ?? 37.7749,
     lng: user.lng ?? -122.4194,
     progress: activeDeliveries > 0 ? 50 : 0,
-    lastUpdated: new Date().toISOString(),
+    lastUpdated: (user.modified ? new Date(user.modified) : new Date()).toISOString(),
   };
 }

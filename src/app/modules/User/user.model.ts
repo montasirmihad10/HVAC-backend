@@ -20,9 +20,13 @@ const userSchema = new Schema(
     businessType: String,
     approval: { type: String, enum: ['Approved', 'Pending', 'Rejected'] },
     address: String,
+    city: String,
+    state: String,
     // driver
     vehicle: String,
     driverStatus: String,
+    plate: String,
+    zone: String,
     completedDeliveries: Number,
     rating: Number,
     notificationPreferences: { type: Mixed, default: null },

@@ -4,6 +4,7 @@ import catchAsync from '../../utils/catchAsync';
 import { BroadcastService } from './broadcast/broadcast.service';
 import { AdminCatalogService as Catalog } from './catalog/adminCatalog.service';
 import { AdminOrdersService as Orders } from './orders/adminOrders.service';
+import { DeliveryRecordsService as Records } from './orders/deliveryRecords.service';
 import { AdminPeopleService as People } from './people/adminPeople.service';
 import { SettingsService } from './system/settings.service';
 import { getStats } from './system/stats.service';
@@ -38,9 +39,16 @@ export const AdminController = {
 
   // people
   listContractors: send(() => People.listContractors()),
+  listProofPhotos: send(() => Records.listProofPhotos()),
+  listDriverNotes: send(() => Records.listDriverNotes()),
+
+  createContractor: send((req) => People.createContractor(req.body ?? {}), 201),
   updateContractor: send((req) => People.updateContractor(id(req), req.body ?? {})),
+  removeContractor: send((req) => People.removeContractor(id(req))),
   listDrivers: send(() => People.listDrivers()),
+  createDriver: send((req) => People.createDriver(req.body ?? {}), 201),
   updateDriver: send((req) => People.updateDriver(id(req), req.body ?? {})),
+  removeDriver: send((req) => People.removeDriver(id(req))),
 
   // broadcasts, settings, stats, support
   listBroadcasts: send(() => BroadcastService.list()),

@@ -61,10 +61,14 @@ router.get('/pricing-requests', C.listPricingRequests);
 router.patch('/pricing-requests/:id', C.updatePricingRequest);
 
 router.get('/contractors', C.listContractors);
+router.post('/contractors', C.createContractor);
 router.patch('/contractors/:id', C.updateContractor);
+router.delete('/contractors/:id', C.removeContractor);
 
 router.get('/drivers', C.listDrivers);
+router.post('/drivers', C.createDriver);
 router.patch('/drivers/:id', C.updateDriver);
+router.delete('/drivers/:id', C.removeDriver);
 
 /* --------------------------- Broadcast console ---------------------------- */
 router.get('/notifications', C.listBroadcasts);
@@ -84,9 +88,14 @@ router.post('/uploads/base64', uploadBase64);
 router.post('/support-tickets/:id/messages', validateRequest({ body: messageTextSchema }), C.replyToTicket);
 
 /* ---------------------- Admin-owned collections (CRUD) -------------------- */
-const mount = (path: string, model: Parameters<typeof crud>[0], prefix: string, readonly = false) => {
+const mount = (
+  path: string,
+  model: Parameters<typeof crud>[0],
+  prefix: string,
+  { readonly = false, list }: { readonly?: boolean; list?: ReturnType<typeof crud>['list'] } = {},
+) => {
   const c = crud(model, prefix);
-  router.get(path, c.list);
+  router.get(path, list ?? c.list);
   if (readonly) return;
   router.post(path, c.create);
   router.patch(`${path}/:id`, c.update);
@@ -94,10 +103,11 @@ const mount = (path: string, model: Parameters<typeof crud>[0], prefix: string, 
 };
 
 mount('/quotes', AdminQuote, 'q');
-mount('/driver-notes', DriverNote, 'dn');
-mount('/proof-photos', ProofPhoto, 'pp');
+// Lists merge the driver app's records (from deliveries) with admin-entered ones.
+mount('/driver-notes', DriverNote, 'dn', { list: C.listDriverNotes });
+mount('/proof-photos', ProofPhoto, 'pp', { list: C.listProofPhotos });
 mount('/support-tickets', SupportTicket, 'st');
-mount('/activity', ActivityModel, 'a', true);
-mount('/audit-logs', AuditLog, 'al', true);
+mount('/activity', ActivityModel, 'a', { readonly: true });
+mount('/audit-logs', AuditLog, 'al', { readonly: true });
 
 export const AdminRoutes = router;

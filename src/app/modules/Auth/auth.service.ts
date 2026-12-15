@@ -13,6 +13,7 @@ import { Notification } from '../Notification/notification.model';
 import { PushToken } from '../Push/pushToken.model';
 import { SupportTicket } from '../Support/support.model';
 import { User, type UserDocument } from '../User/user.model';
+import { isSuspended } from '../../utils/adapters';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -46,7 +47,8 @@ async function checkOtp(user: UserDocument | null, code: string): Promise<boolea
 }
 
 /** Remove the user and their personal data (App Store account-deletion rule). */
-async function purgeUser(user: UserDocument) {
+/** Delete an account and everything personal tied to it (orders/quotes stay as business records). */
+export async function purgeUser(user: UserDocument) {
   const userId = user.id;
   await Promise.all([
     PushToken.deleteMany({ userId }),
@@ -63,6 +65,9 @@ export const AuthService = {
     const user = await findByEmail(email);
     if (!user || user.role !== role) throw invalidCredentials();
     if (!(await verifyPassword(user, password))) throw invalidCredentials();
+    if (isSuspended(user)) {
+      throw new AppError(httpStatus.FORBIDDEN, 'Your account has been suspended. Please contact GOODR support.').withCode('ACCOUNT_SUSPENDED');
+    }
     const token = createToken({ userId: user.id, email: user.email, role: user.role });
     return { token, user: user.toJSON() };
   },
