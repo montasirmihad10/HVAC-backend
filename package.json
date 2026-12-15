@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\"",
-    "seed:apple": "tsx scripts/seed-apple-review.ts"
+    "seed:apple": "tsx scripts/seed-apple-review.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "keywords": [],
   "author": "",

@@ -9,6 +9,8 @@ import notFound from './app/middlewares/notFound';
 import { UPLOAD_DIR } from './app/middlewares/upload';
 import { adminRouter, apiRouter } from './app/routes';
 import { logHttpRequests } from './logger/logger';
+import pkg from '../package.json';
+import { getRootTemplate } from './rootTemplate';
 
 const app: Application = express();
 
@@ -53,8 +55,11 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 
 // API — mounted with and without the /api prefix (both are used by clients).
 // (Mounted one path at a time: Express 5 does not match '/' inside a path array.)
-// Friendly landing response for anyone opening the bare API host in a browser.
-app.get(['/', '/api'], (_req, res) => {
+// Landing page for anyone opening the API host in a browser; JSON at /api for tools.
+app.get('/', (_req, res) => {
+  res.status(200).send(getRootTemplate({ version: pkg.version, uptimeSeconds: process.uptime() }));
+});
+app.get('/api', (_req, res) => {
   res.json({ ok: true, service: 'goodr-api', message: 'GOODR HVAC API is running', health: '/api/health' });
 });
 
