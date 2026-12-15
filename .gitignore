@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.env
+
+# uploaded files (kept on server disk)
+uploads/*
+!uploads/.gitkeep
+logs/
+.vercel
+
+# Firebase client config (not used by the backend; keep out of the public repo)
+config/google-services.json

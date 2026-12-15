@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Deletion - GOODR HVAC</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; }
+        h1 { color: #2E90FA; }
+        .box { background: #f9f9f9; border: 1px solid #ddd; padding: 20px; border-radius: 8px; margin-top: 20px; }
+        .footer { margin-top: 50px; font-size: 0.9em; color: #777; text-align: center; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; }
+        input[type="email"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        button { background-color: #d93025; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #c5221f; }
+        .success-message { display: none; background-color: #d4edda; color: #155724; padding: 15px; border-radius: 5px; border: 1px solid #c3e6cb; margin-bottom: 20px; }
+        .error-message { display: none; background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; border: 1px solid #f5c6cb; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Account Deletion</h1>
+    
+    <div class="box">
+        <div id="successMessage" class="success-message">
+            <strong>Success!</strong> Your account deletion request has been processed. All associated data will be removed.
+        </div>
+        
+        <div id="errorMessage" class="error-message">
+            <strong>Error!</strong> Something went wrong. Please try again or contact support.
+        </div>
+
+        <h2>Request Account Deletion</h2>
+        <p>If you no longer have access to the app, you can request permanent account deletion by filling out the form below. <strong>Note: This action is permanent and cannot be undone.</strong></p>
+
+        <form id="deleteForm">
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" placeholder="Enter your registered email" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your account password" autocomplete="current-password" required>
+            </div>
+            <div class="form-group">
+                <label for="reason">Reason for deletion (Optional)</label>
+                <textarea id="reason" name="reason" rows="4" placeholder="Why are you deleting your account?"></textarea>
+            </div>
+            <button type="submit" id="submitBtn">Delete My Account</button>
+        </form>
+
+        <h3>What happens next?</h3>
+        <ul>
+            <li>Your personal profile information will be permanently removed.</li>
+            <li>Your service history will be anonymized or deleted in accordance with legal requirements.</li>
+            <li>You will no longer be able to log in or access your account data.</li>
+        </ul>
+    </div>
+
+    <div class="footer">
+        &copy; 2026 GOODR HVAC Services. All rights reserved.
+    </div>
+
+    <script>
+        document.getElementById('deleteForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const reason = document.getElementById('reason').value;
+            const submitBtn = document.getElementById('submitBtn');
+            const successMsg = document.getElementById('successMessage');
+            const errorMsg = document.getElementById('errorMessage');
+            
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Processing...';
+            successMsg.style.display = 'none';
+            errorMsg.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/auth/request-delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password, reason })
+                });
+
+                if (response.ok) {
+                    successMsg.style.display = 'block';
+                    document.getElementById('deleteForm').reset();
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    errorMsg.innerHTML = '<strong>Error!</strong> ' + (data.message === 'Incorrect email or password'
+                        ? 'The email or password is incorrect.'
+                        : 'Something went wrong. Please try again or contact support.');
+                    errorMsg.style.display = 'block';
+                }
+            } catch (err) {
+                console.error(err);
+                errorMsg.style.display = 'block';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Delete My Account';
+            }
+        });
+    </script>
+</body>
+</html>

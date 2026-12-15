@@ -1,0 +1,8 @@
+# Never upload local secrets or runtime artifacts to Vercel
+.env
+.env.*
+!.env.example
+logs
+uploads
+dist
+node_modules
